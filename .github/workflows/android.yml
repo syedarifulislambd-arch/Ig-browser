@@ -35,22 +35,203 @@ jobs:
       - name: Add Android Platform
         run: npx cap add android
 
-      - name: Sync Android
+      - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Configure Instagram Browser
+      - name: Configure Android Permission
+        run: |
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+
+      - name: Create IGBrowser Native Plugin
+        run: |
+          mkdir -p android/app/src/main/java/com/igbrowser/app
+
+          cat > android/app/src/main/java/com/igbrowser/app/IGBrowserPlugin.java <<'EOF'
+          package com.igbrowser.app;
+
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.CookieManager;
+          import android.webkit.WebStorage;
+          import android.graphics.Color;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.widget.FrameLayout;
+
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "IGBrowser")
+          public class IGBrowserPlugin extends Plugin {
+
+              private WebView browser;
+              private FrameLayout container;
+
+              private final String HOME =
+                  "https://www.instagram.com/";
+
+              @PluginMethod
+              public void open(PluginCall call) {
+
+                  String url = call.getString("url", HOME);
+
+                  getActivity().runOnUiThread(() -> {
+
+                      if (browser == null) {
+
+                          container = new FrameLayout(getContext());
+
+                          browser = new WebView(getContext());
+
+                          WebSettings settings =
+                              browser.getSettings();
+
+                          settings.setJavaScriptEnabled(true);
+                          settings.setDomStorageEnabled(true);
+                          settings.setDatabaseEnabled(true);
+                          settings.setLoadsImagesAutomatically(true);
+                          settings.setJavaScriptCanOpenWindowsAutomatically(true);
+                          settings.setSupportMultipleWindows(false);
+                          settings.setLoadWithOverviewMode(true);
+                          settings.setUseWideViewPort(true);
+
+                          CookieManager cookies =
+                              CookieManager.getInstance();
+
+                          cookies.setAcceptCookie(true);
+                          cookies.setAcceptThirdPartyCookies(
+                              browser, true);
+
+                          browser.setBackgroundColor(Color.WHITE);
+
+                          browser.setWebViewClient(
+                              new WebViewClient());
+
+                          browser.setWebChromeClient(
+                              new WebChromeClient());
+
+                          container.addView(
+                              browser,
+                              new FrameLayout.LayoutParams(
+                                  ViewGroup.LayoutParams.MATCH_PARENT,
+                                  ViewGroup.LayoutParams.MATCH_PARENT
+                              )
+                          );
+
+                          getActivity().addContentView(
+                              container,
+                              new ViewGroup.LayoutParams(
+                                  ViewGroup.LayoutParams.MATCH_PARENT,
+                                  ViewGroup.LayoutParams.MATCH_PARENT
+                              )
+                          );
+                      }
+
+                      browser.setVisibility(View.VISIBLE);
+
+                      browser.loadUrl(url);
+
+                      call.resolve();
+                  });
+              }
+
+              @PluginMethod
+              public void home(PluginCall call) {
+                  run(() -> browser.loadUrl(HOME), call);
+              }
+
+              @PluginMethod
+              public void reload(PluginCall call) {
+                  run(() -> browser.reload(), call);
+              }
+
+              @PluginMethod
+              public void back(PluginCall call) {
+                  run(() -> {
+                      if (browser.canGoBack()) {
+                          browser.goBack();
+                      }
+                  }, call);
+              }
+
+              @PluginMethod
+              public void forward(PluginCall call) {
+                  run(() -> {
+                      if (browser.canGoForward()) {
+                          browser.goForward();
+                      }
+                  }, call);
+              }
+
+              @PluginMethod
+              public void clearCookies(PluginCall call) {
+                  run(() -> {
+                      CookieManager.getInstance()
+                          .removeAllCookies(null);
+
+                      CookieManager.getInstance().flush();
+                      browser.reload();
+                  }, call);
+              }
+
+              @PluginMethod
+              public void clearAllData(PluginCall call) {
+                  run(() -> {
+                      CookieManager.getInstance()
+                          .removeAllCookies(null);
+
+                      CookieManager.getInstance().flush();
+
+                      browser.clearCache(true);
+                      browser.clearHistory();
+                      browser.clearFormData();
+
+                      WebStorage.getInstance().deleteAllData();
+
+                      browser.loadUrl(HOME);
+                  }, call);
+              }
+
+              private void run(Runnable action, PluginCall call) {
+
+                  if (browser == null) {
+                      call.reject("Instagram browser is not initialized");
+                      return;
+                  }
+
+                  getActivity().runOnUiThread(() -> {
+                      try {
+                          action.run();
+                          call.resolve();
+                      } catch (Exception e) {
+                          call.reject(e.getMessage());
+                      }
+                  });
+              }
+          }
+          EOF
+
+      - name: Register Native Plugin
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          p = Path("android/app/src/main/AndroidManifest.xml")
+          p = Path("android/app/src/main/java/com/igbrowser/app/MainActivity.java")
           s = p.read_text()
 
-          if 'android.permission.INTERNET' not in s:
+          if "registerPlugin(IGBrowserPlugin.class)" not in s:
               s = s.replace(
-                  '<application',
-                  '<uses-permission android:name="android.permission.INTERNET"/>\\n    <application',
-                  1
+                  "public class MainActivity extends BridgeActivity {",
+                  "public class MainActivity extends BridgeActivity {\n"
+                  "    @Override\n"
+                  "    public void onCreate(android.os.Bundle savedInstanceState) {\n"
+                  "        registerPlugin(IGBrowserPlugin.class);\n"
+                  "        super.onCreate(savedInstanceState);\n"
+                  "    }"
               )
 
           p.write_text(s)
