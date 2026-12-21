@@ -35,6 +35,166 @@ jobs:
       - name: Add Android Platform
         run: npx cap add android
 
+      - name: Create Native Plugin
+        run: |
+          mkdir -p android/app/src/main/java/com/igbrowser/app
+
+          cat > android/app/src/main/java/com/igbrowser/app/IGBrowserPlugin.java <<'EOF'
+          package com.igbrowser.app;
+
+          import android.graphics.Color;
+          import android.view.ViewGroup;
+          import android.widget.FrameLayout;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.webkit.WebChromeClient;
+          import android.webkit.CookieManager;
+          import android.webkit.WebStorage;
+
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "IGBrowser")
+          public class IGBrowserPlugin extends Plugin {
+
+              private WebView instagram;
+              private ViewGroup parent;
+
+              @PluginMethod
+              public void open(PluginCall call) {
+                  getActivity().runOnUiThread(() -> {
+                      try {
+                          if (instagram == null) {
+                              WebView bridge = getBridge().getWebView();
+                              parent = (ViewGroup) bridge.getParent();
+
+                              instagram = new WebView(getContext());
+                              instagram.setBackgroundColor(Color.WHITE);
+
+                              instagram.getSettings().setJavaScriptEnabled(true);
+                              instagram.getSettings().setDomStorageEnabled(true);
+                              instagram.getSettings().setLoadsImagesAutomatically(true);
+
+                              CookieManager.getInstance().setAcceptCookie(true);
+
+                              instagram.setWebViewClient(new WebViewClient());
+                              instagram.setWebChromeClient(new WebChromeClient());
+
+                              parent.addView(instagram);
+                          }
+
+                          double density = getContext().getResources()
+                              .getDisplayMetrics().density;
+
+                          int top = (int)(number(call, "top") * density);
+                          int left = (int)(number(call, "left") * density);
+                          int width = (int)(number(call, "width") * density);
+                          int height = (int)(number(call, "height") * density);
+
+                          FrameLayout.LayoutParams params =
+                              new FrameLayout.LayoutParams(width, height);
+
+                          params.topMargin = top;
+                          params.leftMargin = left;
+
+                          instagram.setLayoutParams(params);
+
+                          String url = call.getString("url");
+                          if (url != null &&
+                              (instagram.getUrl() == null ||
+                               !instagram.getUrl().startsWith("https://www.instagram.com"))) {
+                              instagram.loadUrl(url);
+                          }
+
+                          call.resolve();
+                      } catch (Exception e) {
+                          call.reject("WebView error: " + e.getMessage());
+                      }
+                  });
+              }
+
+              private double number(PluginCall call, String key) {
+                  Double value = call.getDouble(key);
+                  return value == null ? 0 : value;
+              }
+
+              @PluginMethod
+              public void home(PluginCall call) {
+                  run(() -> instagram.loadUrl("https://www.instagram.com/"), call);
+              }
+
+              @PluginMethod
+              public void reload(PluginCall call) {
+                  run(() -> instagram.reload(), call);
+              }
+
+              @PluginMethod
+              public void back(PluginCall call) {
+                  run(() -> {
+                      if (instagram.canGoBack()) instagram.goBack();
+                  }, call);
+              }
+
+              @PluginMethod
+              public void forward(PluginCall call) {
+                  run(() -> {
+                      if (instagram.canGoForward()) instagram.goForward();
+                  }, call);
+              }
+
+              @PluginMethod
+              public void clearCookies(PluginCall call) {
+                  CookieManager.getInstance().removeAllCookies(ignored -> {
+                      CookieManager.getInstance().flush();
+                      call.resolve();
+                  });
+              }
+
+              @PluginMethod
+              public void clearAllData(PluginCall call) {
+                  run(() -> {
+                      CookieManager.getInstance().removeAllCookies(ignored -> {
+                          CookieManager.getInstance().flush();
+                          instagram.clearCache(true);
+                          instagram.clearHistory();
+                          instagram.clearFormData();
+                          WebStorage.getInstance().deleteAllData();
+                          instagram.loadUrl("https://www.instagram.com/");
+                          call.resolve();
+                      });
+                  }, call);
+              }
+
+              private void run(Runnable action, PluginCall call) {
+                  getActivity().runOnUiThread(() -> {
+                      if (instagram == null) {
+                          call.reject("Instagram WebView is not ready");
+                          return;
+                      }
+                      action.run();
+                      call.resolve();
+                  });
+              }
+          }
+          EOF
+
+          cat > android/app/src/main/java/com/igbrowser/app/MainActivity.java <<'EOF'
+          package com.igbrowser.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(IGBrowserPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+
       - name: Sync Android
         run: npx cap sync android
 
