@@ -1,0 +1,103 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090912">
+  <title>IG Browser</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+
+  <header class="header">
+    <div class="brand">
+      <div class="logo">◎</div>
+      <div><span>IG</span> Browser</div>
+    </div>
+    <div class="header-actions">
+      <button id="bookmarkBtn">♛</button>
+      <button id="settingsBtn">⚙</button>
+    </div>
+  </header>
+
+  <div class="address">
+    <span class="lock">♧</span>
+    <input
+      id="addressBar"
+      type="text"
+      value="https://www.instagram.com/"
+      readonly
+    >
+    <button id="reloadBtn">⟳</button>
+  </div>
+
+  <main class="browser-content" id="browserContent">
+    <div class="loading">
+      <div class="big-logo">◎</div>
+      <h2>IG Browser</h2>
+      <p>Connecting to Instagram...</p>
+      <div class="loader"></div>
+    </div>
+  </main>
+
+  <nav class="toolbar">
+
+    <button class="tool" id="backBtn">
+      <div class="symbol">←</div>
+      <span>Back</span>
+    </button>
+
+    <button class="tool" id="forwardBtn">
+      <div class="symbol">→</div>
+      <span>Forward</span>
+    </button>
+
+    <button class="tool active" id="homeBtn">
+      <div class="symbol">⌂</div>
+      <span>Home</span>
+    </button>
+
+    <button class="tool" id="refreshBtn">
+      <div class="symbol">⟳</div>
+      <span>Reload</span>
+    </button>
+
+    <button class="tool" id="cookiesBtn">
+      <div class="symbol">♧</div>
+      <span>Cookies</span>
+    </button>
+
+    <button class="tool clear" id="clearBtn">
+      <div class="symbol">▤</div>
+      <span>Clear Data</span>
+    </button>
+
+  </nav>
+
+  <div class="modal-bg" id="cookiesModal">
+    <div class="modal">
+      <h2>♧ Cookies Manager</h2>
+      <p>Manage your Instagram browser session.</p>
+
+      <div class="cookie-info">
+        <div>Session: <b id="sessionStatus">Checking...</b></div>
+        <div>Storage: <b>Android WebView</b></div>
+        <div>Session Export: <b>Disabled</b></div>
+      </div>
+
+      <button class="clear-btn" id="clearCookiesBtn">
+        Clear Instagram Cookies
+      </button>
+
+      <button class="close-btn" id="closeCookiesBtn">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+
+</body>
+</html>
