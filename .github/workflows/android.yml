@@ -35,168 +35,206 @@ jobs:
       - name: Add Android Platform
         run: npx cap add android
 
-      - name: Create Native Plugin
+      - name: Create Native Instagram Browser
         run: |
           mkdir -p android/app/src/main/java/com/igbrowser/app
-
-          cat > android/app/src/main/java/com/igbrowser/app/IGBrowserPlugin.java <<'EOF'
-          package com.igbrowser.app;
-
-          import android.graphics.Color;
-          import android.view.ViewGroup;
-          import android.widget.FrameLayout;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.webkit.WebChromeClient;
-          import android.webkit.CookieManager;
-          import android.webkit.WebStorage;
-
-          import com.getcapacitor.Plugin;
-          import com.getcapacitor.PluginCall;
-          import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.annotation.CapacitorPlugin;
-
-          @CapacitorPlugin(name = "IGBrowser")
-          public class IGBrowserPlugin extends Plugin {
-
-              private WebView instagram;
-              private ViewGroup parent;
-
-              @PluginMethod
-              public void open(PluginCall call) {
-                  getActivity().runOnUiThread(() -> {
-                      try {
-                          if (instagram == null) {
-                              WebView bridge = getBridge().getWebView();
-                              parent = (ViewGroup) bridge.getParent();
-
-                              instagram = new WebView(getContext());
-                              instagram.setBackgroundColor(Color.WHITE);
-
-                              instagram.getSettings().setJavaScriptEnabled(true);
-                              instagram.getSettings().setDomStorageEnabled(true);
-                              instagram.getSettings().setLoadsImagesAutomatically(true);
-
-                              CookieManager.getInstance().setAcceptCookie(true);
-
-                              instagram.setWebViewClient(new WebViewClient());
-                              instagram.setWebChromeClient(new WebChromeClient());
-
-                              parent.addView(instagram);
-                          }
-
-                          double density = getContext().getResources()
-                              .getDisplayMetrics().density;
-
-                          int top = (int)(number(call, "top") * density);
-                          int left = (int)(number(call, "left") * density);
-                          int width = (int)(number(call, "width") * density);
-                          int height = (int)(number(call, "height") * density);
-
-                          FrameLayout.LayoutParams params =
-                              new FrameLayout.LayoutParams(width, height);
-
-                          params.topMargin = top;
-                          params.leftMargin = left;
-
-                          instagram.setLayoutParams(params);
-
-                          String url = call.getString("url");
-                          if (url != null &&
-                              (instagram.getUrl() == null ||
-                               !instagram.getUrl().startsWith("https://www.instagram.com"))) {
-                              instagram.loadUrl(url);
-                          }
-
-                          call.resolve();
-                      } catch (Exception e) {
-                          call.reject("WebView error: " + e.getMessage());
-                      }
-                  });
-              }
-
-              private double number(PluginCall call, String key) {
-                  Double value = call.getDouble(key);
-                  return value == null ? 0 : value;
-              }
-
-              @PluginMethod
-              public void home(PluginCall call) {
-                  run(() -> instagram.loadUrl("https://www.instagram.com/"), call);
-              }
-
-              @PluginMethod
-              public void reload(PluginCall call) {
-                  run(() -> instagram.reload(), call);
-              }
-
-              @PluginMethod
-              public void back(PluginCall call) {
-                  run(() -> {
-                      if (instagram.canGoBack()) instagram.goBack();
-                  }, call);
-              }
-
-              @PluginMethod
-              public void forward(PluginCall call) {
-                  run(() -> {
-                      if (instagram.canGoForward()) instagram.goForward();
-                  }, call);
-              }
-
-              @PluginMethod
-              public void clearCookies(PluginCall call) {
-                  CookieManager.getInstance().removeAllCookies(ignored -> {
-                      CookieManager.getInstance().flush();
-                      call.resolve();
-                  });
-              }
-
-              @PluginMethod
-              public void clearAllData(PluginCall call) {
-                  run(() -> {
-                      CookieManager.getInstance().removeAllCookies(ignored -> {
-                          CookieManager.getInstance().flush();
-                          instagram.clearCache(true);
-                          instagram.clearHistory();
-                          instagram.clearFormData();
-                          WebStorage.getInstance().deleteAllData();
-                          instagram.loadUrl("https://www.instagram.com/");
-                          call.resolve();
-                      });
-                  }, call);
-              }
-
-              private void run(Runnable action, PluginCall call) {
-                  getActivity().runOnUiThread(() -> {
-                      if (instagram == null) {
-                          call.reject("Instagram WebView is not ready");
-                          return;
-                      }
-                      action.run();
-                      call.resolve();
-                  });
-              }
-          }
-          EOF
 
           cat > android/app/src/main/java/com/igbrowser/app/MainActivity.java <<'EOF'
           package com.igbrowser.app;
 
+          import android.app.Activity;
+          import android.app.AlertDialog;
           import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.webkit.CookieManager;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebStorage;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
 
-          public class MainActivity extends BridgeActivity {
+          public class MainActivity extends Activity {
+
+              private WebView webView;
+              private TextView address;
+
+              private final String HOME =
+                  "https://www.instagram.com/";
+
+              private int dp(float value) {
+                  return (int)(value * getResources()
+                      .getDisplayMetrics().density);
+              }
+
               @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(IGBrowserPlugin.class);
+              protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
+
+                  getWindow().setStatusBarColor(Color.rgb(12, 12, 20));
+                  getWindow().setNavigationBarColor(Color.rgb(12, 12, 20));
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(Color.rgb(9, 9, 18));
+
+                  TextView title = new TextView(this);
+                  title.setText("IG Browser");
+                  title.setTextColor(Color.WHITE);
+                  title.setTextSize(21);
+                  title.setTypeface(null, Typeface.BOLD);
+                  title.setGravity(Gravity.CENTER_VERTICAL);
+                  title.setPadding(dp(18), dp(12), dp(12), dp(8));
+                  root.addView(title, new LinearLayout.LayoutParams(
+                      -1, dp(52)));
+
+                  address = new TextView(this);
+                  address.setText("  instagram.com");
+                  address.setTextColor(Color.WHITE);
+                  address.setTextSize(14);
+                  address.setGravity(Gravity.CENTER_VERTICAL);
+                  address.setBackgroundColor(Color.rgb(35, 35, 48));
+
+                  LinearLayout.LayoutParams addressParams =
+                      new LinearLayout.LayoutParams(-1, dp(42));
+                  addressParams.setMargins(dp(12), 0, dp(12), dp(10));
+                  root.addView(address, addressParams);
+
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(Color.WHITE);
+
+                  WebSettings settings = webView.getSettings();
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setLoadsImagesAutomatically(true);
+
+                  CookieManager.getInstance().setAcceptCookie(true);
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          address.setText("  " + url);
+                      }
+                  });
+
+                  webView.setWebChromeClient(new WebChromeClient());
+
+                  root.addView(webView, new LinearLayout.LayoutParams(
+                      -1, 0, 1));
+
+                  LinearLayout toolbar = new LinearLayout(this);
+                  toolbar.setGravity(Gravity.CENTER);
+                  toolbar.setBackgroundColor(Color.rgb(18, 18, 30));
+
+                  String[] labels = {
+                      "Back", "Forward", "Home",
+                      "Reload", "Cookies", "Clear Data"
+                  };
+
+                  for (String label : labels) {
+                      Button button = new Button(this);
+                      button.setText(label);
+                      button.setTextSize(10);
+                      button.setAllCaps(false);
+                      button.setTextColor(Color.WHITE);
+                      button.setPadding(0, 0, 0, 0);
+
+                      LinearLayout.LayoutParams params =
+                          new LinearLayout.LayoutParams(0, dp(58), 1);
+                      toolbar.addView(button, params);
+
+                      button.setOnClickListener(v -> handle(label));
+                  }
+
+                  root.addView(toolbar);
+                  setContentView(root);
+
+                  webView.loadUrl(HOME);
+              }
+
+              private void handle(String action) {
+                  switch (action) {
+                      case "Back":
+                          if (webView.canGoBack()) webView.goBack();
+                          break;
+
+                      case "Forward":
+                          if (webView.canGoForward()) webView.goForward();
+                          break;
+
+                      case "Home":
+                          webView.loadUrl(HOME);
+                          break;
+
+                      case "Reload":
+                          webView.reload();
+                          break;
+
+                      case "Cookies":
+                          new AlertDialog.Builder(this)
+                              .setTitle("Instagram Session")
+                              .setMessage("Your browsing session stays on this device.")
+                              .setPositiveButton("OK", null)
+                              .setNegativeButton("Clear Cookies",
+                                  (dialog, which) -> clearCookies())
+                              .show();
+                          break;
+
+                      case "Clear Data":
+                          new AlertDialog.Builder(this)
+                              .setTitle("Clear Browser Data?")
+                              .setMessage("This will clear cookies, cache and website storage.")
+                              .setNegativeButton("Cancel", null)
+                              .setPositiveButton("Clear",
+                                  (dialog, which) -> clearAllData())
+                              .show();
+                          break;
+                  }
+              }
+
+              private void clearCookies() {
+                  CookieManager.getInstance().removeAllCookies(success -> {
+                      CookieManager.getInstance().flush();
+                      webView.reload();
+                  });
+              }
+
+              private void clearAllData() {
+                  CookieManager.getInstance().removeAllCookies(success -> {
+                      CookieManager.getInstance().flush();
+                      webView.clearCache(true);
+                      webView.clearHistory();
+                      webView.clearFormData();
+                      WebStorage.getInstance().deleteAllData();
+                      webView.loadUrl(HOME);
+                  });
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+
+              @Override
+              protected void onDestroy() {
+                  if (webView != null) {
+                      webView.destroy();
+                      webView = null;
+                  }
+                  super.onDestroy();
               }
           }
           EOF
-
-      - name: Sync Android
-        run: npx cap sync android
 
       - name: Build APK
         run: |
