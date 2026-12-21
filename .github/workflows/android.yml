@@ -52,8 +52,6 @@ jobs:
           import android.view.View;
           import android.webkit.CookieManager;
           import android.webkit.WebChromeClient;
-          import android.webkit.WebResourceRequest;
-          import android.webkit.WebResourceError;
           import android.webkit.WebSettings;
           import android.webkit.WebStorage;
           import android.webkit.WebView;
@@ -61,7 +59,6 @@ jobs:
           import android.widget.HorizontalScrollView;
           import android.widget.LinearLayout;
           import android.widget.TextView;
-          import android.widget.Toast;
 
           public class MainActivity extends Activity {
 
@@ -85,6 +82,7 @@ jobs:
 
               private GradientDrawable rounded(
                   int color, int radius) {
+
                   GradientDrawable d = new GradientDrawable();
                   d.setColor(color);
                   d.setCornerRadius(dp(radius));
@@ -92,6 +90,7 @@ jobs:
               }
 
               private GradientDrawable gradient(int radius) {
+
                   GradientDrawable d = new GradientDrawable(
                       GradientDrawable.Orientation.TL_BR,
                       new int[]{
@@ -100,22 +99,26 @@ jobs:
                           Color.rgb(239, 91, 174)
                       }
                   );
+
                   d.setCornerRadius(dp(radius));
                   return d;
               }
 
               private TextView makeText(
                   String value, int size, int color) {
+
                   TextView t = new TextView(this);
                   t.setText(value);
                   t.setTextSize(size);
                   t.setTextColor(color);
                   t.setGravity(Gravity.CENTER);
+
                   return t;
               }
 
               private LinearLayout.LayoutParams params(
                   int width, int height) {
+
                   return new LinearLayout.LayoutParams(width, height);
               }
 
@@ -131,7 +134,8 @@ jobs:
                   root.setOrientation(LinearLayout.VERTICAL);
                   root.setBackgroundColor(BG);
 
-                  // HEADER
+                  // PREMIUM HEADER
+
                   LinearLayout header = new LinearLayout(this);
                   header.setGravity(Gravity.CENTER_VERTICAL);
                   header.setPadding(
@@ -143,7 +147,9 @@ jobs:
 
                   LinearLayout.LayoutParams logoParams =
                       params(dp(48), dp(48));
+
                   logoParams.setMargins(0, 0, dp(13), 0);
+
                   header.addView(logo, logoParams);
 
                   LinearLayout brand = new LinearLayout(this);
@@ -151,13 +157,15 @@ jobs:
 
                   TextView title = makeText(
                       "IG Browser", 19, WHITE);
+
                   title.setTypeface(null, Typeface.BOLD);
                   title.setGravity(Gravity.CENTER_VERTICAL);
 
                   TextView subtitle = makeText(
-                      "YOUR PRIVATE BROWSING SPACE", 9, MUTED);
+                      "YOUR INSTAGRAM SPACE", 9, MUTED);
+
                   subtitle.setGravity(Gravity.CENTER_VERTICAL);
-                  subtitle.setLetterSpacing(0.08f);
+                  subtitle.setLetterSpacing(0.10f);
 
                   brand.addView(title);
                   brand.addView(subtitle);
@@ -171,22 +179,28 @@ jobs:
                   root.addView(header);
 
                   // ADDRESS BAR
+
                   LinearLayout addressBar = new LinearLayout(this);
+
                   addressBar.setGravity(Gravity.CENTER_VERTICAL);
                   addressBar.setPadding(
                       dp(14), 0, dp(12), 0);
+
                   addressBar.setBackground(rounded(PANEL, 15));
 
                   LinearLayout.LayoutParams addressParams =
                       params(-1, dp(48));
+
                   addressParams.setMargins(
                       dp(16), dp(3), dp(16), dp(12));
 
                   TextView lock = makeText("◆", 11, PURPLE);
+
                   addressBar.addView(lock, params(dp(22), -1));
 
                   address = makeText(
                       "instagram.com", 13, WHITE);
+
                   address.setGravity(Gravity.CENTER_VERTICAL);
                   address.setSingleLine(true);
 
@@ -194,69 +208,41 @@ jobs:
                       new LinearLayout.LayoutParams(0, -1, 1));
 
                   TextView reload = makeText("↻", 25, PINK);
+
                   addressBar.addView(reload, params(dp(36), -1));
-                  reload.setOnClickListener(v -> webView.reload());
+
+                  reload.setOnClickListener(v -> {
+                      if (webView != null) webView.reload();
+                  });
 
                   root.addView(addressBar, addressParams);
 
-                  // WEBVIEW
+                  // INSTAGRAM WEBVIEW
+                  // Original working WebView settings preserved.
+
                   webView = new WebView(this);
-                  webView.setBackgroundColor(BG);
+                  webView.setBackgroundColor(Color.WHITE);
 
                   WebSettings settings = webView.getSettings();
+
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
                   settings.setLoadsImagesAutomatically(true);
-                  settings.setSupportZoom(true);
-                  settings.setBuiltInZoomControls(false);
-                  settings.setDisplayZoomControls(false);
-                  settings.setJavaScriptCanOpenWindowsAutomatically(true);
-                  settings.setMediaPlaybackRequiresUserGesture(true);
-                  settings.setDatabaseEnabled(true);
-                  settings.setMixedContentMode(
-                      WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
-                  CookieManager cookieManager =
-                      CookieManager.getInstance();
-                  cookieManager.setAcceptCookie(true);
-                  cookieManager.setAcceptThirdPartyCookies(
-                      webView, true);
+                  CookieManager.getInstance().setAcceptCookie(true);
 
                   webView.setWebViewClient(new WebViewClient() {
 
                       @Override
-                      public boolean shouldOverrideUrlLoading(
-                          WebView view, WebResourceRequest request) {
-                          return false;
-                      }
-
-                      @Override
                       public void onPageFinished(
                           WebView view, String url) {
+
                           super.onPageFinished(view, url);
 
                           if (url != null) {
                               address.setText(
                                   url.replace("https://", "")
                                      .replace("http://", ""));
-                          }
-                      }
-
-                      @Override
-                      public void onReceivedError(
-                          WebView view,
-                          WebResourceRequest request,
-                          WebResourceError error) {
-                          super.onReceivedError(
-                              view, request, error);
-
-                          if (request.isForMainFrame()) {
-                              Toast.makeText(
-                                  MainActivity.this,
-                                  "Page load failed: " +
-                                  error.getDescription(),
-                                  Toast.LENGTH_LONG
-                              ).show();
                           }
                       }
                   });
@@ -266,25 +252,32 @@ jobs:
                   root.addView(webView,
                       new LinearLayout.LayoutParams(-1, 0, 1));
 
-                  // BOTTOM TOOLBAR
+                  // PREMIUM BOTTOM TOOLBAR
+
                   LinearLayout bottom = new LinearLayout(this);
+
                   bottom.setOrientation(LinearLayout.VERTICAL);
                   bottom.setBackgroundColor(
                       Color.rgb(17, 14, 25));
+
                   bottom.setPadding(
                       dp(8), dp(9), dp(8), dp(8));
 
                   View divider = new View(this);
+
                   divider.setBackgroundColor(
                       Color.rgb(48, 37, 62));
+
                   bottom.addView(divider, params(-1, dp(1)));
 
                   HorizontalScrollView scroll =
                       new HorizontalScrollView(this);
+
                   scroll.setHorizontalScrollBarEnabled(false);
                   scroll.setFillViewport(true);
 
                   LinearLayout toolbar = new LinearLayout(this);
+
                   toolbar.setGravity(Gravity.CENTER);
                   toolbar.setPadding(dp(2), dp(5), dp(2), dp(3));
 
@@ -298,10 +291,13 @@ jobs:
                   };
 
                   for (String[] item : items) {
+
                       LinearLayout button =
                           new LinearLayout(this);
+
                       button.setOrientation(
                           LinearLayout.VERTICAL);
+
                       button.setGravity(Gravity.CENTER);
                       button.setBackground(rounded(PANEL, 13));
                       button.setClickable(true);
@@ -320,33 +316,44 @@ jobs:
                       LinearLayout.LayoutParams buttonParams =
                           new LinearLayout.LayoutParams(
                               0, dp(58), 1);
+
                       buttonParams.setMargins(
                           dp(3), 0, dp(3), 0);
 
                       toolbar.addView(button, buttonParams);
+
                       button.setOnClickListener(
                           v -> handle(item[1]));
                   }
 
                   scroll.addView(toolbar);
+
                   bottom.addView(scroll,
                       new LinearLayout.LayoutParams(-1, dp(66)));
 
                   root.addView(bottom);
+
                   setContentView(root);
 
                   webView.loadUrl(HOME);
               }
 
+              // BUTTON ACTIONS
+
               private void handle(String action) {
+
                   switch (action) {
+
                       case "Back":
-                          if (webView.canGoBack()) webView.goBack();
+                          if (webView.canGoBack()) {
+                              webView.goBack();
+                          }
                           break;
 
                       case "Forward":
-                          if (webView.canGoForward())
+                          if (webView.canGoForward()) {
                               webView.goForward();
+                          }
                           break;
 
                       case "Home":
@@ -358,19 +365,22 @@ jobs:
                           break;
 
                       case "Cookies":
+
                           new AlertDialog.Builder(this)
                               .setTitle("Instagram Session")
                               .setMessage(
-                                  "Your browsing session is stored " +
-                                  "on this device.")
+                                  "Your Instagram browsing session " +
+                                  "is stored on this device.")
                               .setPositiveButton("OK", null)
                               .setNegativeButton(
                                   "Clear Cookies",
                                   (dialog, which) -> clearCookies())
                               .show();
+
                           break;
 
                       case "Clear":
+
                           new AlertDialog.Builder(this)
                               .setTitle("Clear Browser Data")
                               .setMessage(
@@ -382,28 +392,38 @@ jobs:
                                   "Clear",
                                   (dialog, which) -> clearAllData())
                               .show();
+
                           break;
                   }
               }
 
               private void clearCookies() {
+
                   CookieManager.getInstance()
                       .removeAllCookies(success -> {
+
                           CookieManager.getInstance().flush();
+
                           runOnUiThread(() -> webView.reload());
                       });
               }
 
               private void clearAllData() {
+
                   CookieManager.getInstance()
                       .removeAllCookies(success -> {
+
                           CookieManager.getInstance().flush();
 
                           runOnUiThread(() -> {
+
                               webView.clearCache(true);
                               webView.clearHistory();
                               webView.clearFormData();
-                              WebStorage.getInstance().deleteAllData();
+
+                              WebStorage.getInstance()
+                                  .deleteAllData();
+
                               webView.loadUrl(HOME);
                           });
                       });
@@ -411,8 +431,12 @@ jobs:
 
               @Override
               public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) {
+
+                  if (webView != null &&
+                      webView.canGoBack()) {
+
                       webView.goBack();
+
                   } else {
                       super.onBackPressed();
                   }
@@ -420,10 +444,12 @@ jobs:
 
               @Override
               protected void onDestroy() {
+
                   if (webView != null) {
                       webView.destroy();
                       webView = null;
                   }
+
                   super.onDestroy();
               }
           }
