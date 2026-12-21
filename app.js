@@ -1,13 +1,42 @@
+
+import { registerPlugin } from '@capacitor/core';
+
+const IGBrowser = registerPlugin('IGBrowser');
 const INSTAGRAM_URL = 'https://www.instagram.com/';
 
 const modal = document.getElementById('cookiesModal');
 const status = document.getElementById('sessionStatus');
+const content = document.getElementById('browserContent');
+
+function updateInstagramView() {
+  if (!content) return;
+
+  const rect = content.getBoundingClientRect();
+
+  IGBrowser.open({
+    url: INSTAGRAM_URL,
+    top: rect.top,
+    left: rect.left,
+    width: rect.width,
+    height: rect.height
+  }).catch(error => {
+    console.error('Instagram WebView:', error);
+    status.textContent = 'Instagram could not load';
+  });
+}
 
 function callNative(action) {
-  if (window.IGBrowser) {
-    window.IGBrowser.postMessage(action);
-  } else {
-    alert('Native WebView is not connected yet.');
+  const methods = {
+    home: () => IGBrowser.home(),
+    reload: () => IGBrowser.reload(),
+    back: () => IGBrowser.back(),
+    forward: () => IGBrowser.forward(),
+    clearCookies: () => IGBrowser.clearCookies(),
+    clearAllData: () => IGBrowser.clearAllData()
+  };
+
+  if (methods[action]) {
+    methods[action]().catch(console.error);
   }
 }
 
@@ -37,8 +66,12 @@ document.getElementById('clearBtn').onclick = () => {
   }
 };
 
-window.updateSessionStatus = (value) => {
+window.updateSessionStatus = value => {
   status.textContent = value;
 };
 
-status.textContent = 'Instagram WebView';
+status.textContent = 'Opening Instagram...';
+
+window.addEventListener('resize', updateInstagramView);
+
+requestAnimationFrame(updateInstagramView);
