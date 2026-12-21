@@ -47,16 +47,15 @@ jobs:
           import android.os.Bundle;
           import android.graphics.Color;
           import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
           import android.view.Gravity;
-          import android.view.View;
-          import android.view.ViewGroup;
           import android.webkit.CookieManager;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
           import android.webkit.WebStorage;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import android.widget.Button;
+          import android.widget.HorizontalScrollView;
           import android.widget.LinearLayout;
           import android.widget.TextView;
 
@@ -68,104 +67,277 @@ jobs:
               private final String HOME =
                   "https://www.instagram.com/";
 
+              private final int BG =
+                  Color.rgb(12, 10, 20);
+
+              private final int PANEL =
+                  Color.rgb(29, 23, 42);
+
+              private final int TEXT =
+                  Color.WHITE;
+
+              private final int MUTED =
+                  Color.rgb(185, 168, 202);
+
               private int dp(float value) {
-                  return (int)(value * getResources()
-                      .getDisplayMetrics().density);
+                  return (int) (value *
+                      getResources().getDisplayMetrics().density);
+              }
+
+              private GradientDrawable shape(
+                  int color, int radius) {
+
+                  GradientDrawable d = new GradientDrawable();
+                  d.setColor(color);
+                  d.setCornerRadius(dp(radius));
+                  return d;
+              }
+
+              private GradientDrawable gradient() {
+                  GradientDrawable d = new GradientDrawable(
+                      GradientDrawable.Orientation.LEFT_RIGHT,
+                      new int[]{
+                          Color.rgb(125, 65, 220),
+                          Color.rgb(220, 65, 155)
+                      }
+                  );
+
+                  d.setCornerRadius(dp(15));
+                  return d;
+              }
+
+              private TextView text(
+                  String value, int size, int color) {
+
+                  TextView t = new TextView(this);
+                  t.setText(value);
+                  t.setTextSize(size);
+                  t.setTextColor(color);
+                  t.setGravity(Gravity.CENTER);
+                  return t;
               }
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
 
-                  getWindow().setStatusBarColor(Color.rgb(12, 12, 20));
-                  getWindow().setNavigationBarColor(Color.rgb(12, 12, 20));
+                  getWindow().setStatusBarColor(BG);
+                  getWindow().setNavigationBarColor(BG);
 
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL);
-                  root.setBackgroundColor(Color.rgb(9, 9, 18));
+                  root.setBackgroundColor(BG);
 
-                  TextView title = new TextView(this);
-                  title.setText("IG Browser");
-                  title.setTextColor(Color.WHITE);
-                  title.setTextSize(21);
-                  title.setTypeface(null, Typeface.BOLD);
+                  // HEADER
+
+                  LinearLayout header = new LinearLayout(this);
+                  header.setGravity(Gravity.CENTER_VERTICAL);
+                  header.setPadding(
+                      dp(16), dp(10), dp(16), dp(10));
+
+                  TextView logo = text("IG", 20, TEXT);
+                  logo.setTypeface(null, Typeface.BOLD);
+                  logo.setBackground(gradient());
+
+                  LinearLayout.LayoutParams logoParams =
+                      new LinearLayout.LayoutParams(
+                          dp(48), dp(48));
+
+                  logoParams.setMargins(0, 0, dp(12), 0);
+                  header.addView(logo, logoParams);
+
+                  LinearLayout brand = new LinearLayout(this);
+                  brand.setOrientation(LinearLayout.VERTICAL);
+
+                  TextView title = text(
+                      "IG Browser", 19, TEXT);
+
                   title.setGravity(Gravity.CENTER_VERTICAL);
-                  title.setPadding(dp(18), dp(12), dp(12), dp(8));
-                  root.addView(title, new LinearLayout.LayoutParams(
-                      -1, dp(52)));
+                  title.setTypeface(null, Typeface.BOLD);
 
-                  address = new TextView(this);
-                  address.setText("  instagram.com");
-                  address.setTextColor(Color.WHITE);
-                  address.setTextSize(14);
+                  TextView subtitle = text(
+                      "Your Instagram space", 11, MUTED);
+
+                  subtitle.setGravity(Gravity.CENTER_VERTICAL);
+
+                  brand.addView(title);
+                  brand.addView(subtitle);
+
+                  header.addView(brand);
+
+                  root.addView(header);
+
+                  // ADDRESS BAR
+
+                  LinearLayout addressBar =
+                      new LinearLayout(this);
+
+                  addressBar.setGravity(Gravity.CENTER_VERTICAL);
+                  addressBar.setPadding(
+                      dp(14), 0, dp(12), 0);
+
+                  addressBar.setBackground(shape(PANEL, 16));
+
+                  LinearLayout.LayoutParams barParams =
+                      new LinearLayout.LayoutParams(
+                          -1, dp(46));
+
+                  barParams.setMargins(
+                      dp(14), dp(4), dp(14), dp(10));
+
+                  TextView lock = text(
+                      "●", 12, Color.rgb(180, 130, 240));
+
+                  addressBar.addView(lock);
+
+                  address = text(
+                      "instagram.com", 13, TEXT);
+
                   address.setGravity(Gravity.CENTER_VERTICAL);
-                  address.setBackgroundColor(Color.rgb(35, 35, 48));
+                  address.setPadding(dp(10), 0, 0, 0);
 
-                  LinearLayout.LayoutParams addressParams =
-                      new LinearLayout.LayoutParams(-1, dp(42));
-                  addressParams.setMargins(dp(12), 0, dp(12), dp(10));
-                  root.addView(address, addressParams);
+                  addressBar.addView(
+                      address,
+                      new LinearLayout.LayoutParams(0, -1, 1)
+                  );
+
+                  TextView refresh = text("↻", 25, MUTED);
+
+                  addressBar.addView(
+                      refresh,
+                      new LinearLayout.LayoutParams(dp(34), -1)
+                  );
+
+                  refresh.setOnClickListener(
+                      v -> webView.reload());
+
+                  root.addView(addressBar, barParams);
+
+                  // INSTAGRAM WEBVIEW
 
                   webView = new WebView(this);
                   webView.setBackgroundColor(Color.WHITE);
 
                   WebSettings settings = webView.getSettings();
+
                   settings.setJavaScriptEnabled(true);
                   settings.setDomStorageEnabled(true);
                   settings.setLoadsImagesAutomatically(true);
+                  settings.setSupportZoom(true);
+                  settings.setBuiltInZoomControls(false);
 
-                  CookieManager.getInstance().setAcceptCookie(true);
+                  CookieManager.getInstance()
+                      .setAcceptCookie(true);
 
                   webView.setWebViewClient(new WebViewClient() {
+
                       @Override
-                      public void onPageFinished(WebView view, String url) {
-                          address.setText("  " + url);
+                      public void onPageFinished(
+                          WebView view, String url) {
+
+                          super.onPageFinished(view, url);
+
+                          if (url != null) {
+                              address.setText(
+                                  url.replace("https://", "")
+                                     .replace("http://", "")
+                              );
+                          }
                       }
                   });
 
-                  webView.setWebChromeClient(new WebChromeClient());
+                  webView.setWebChromeClient(
+                      new WebChromeClient());
 
-                  root.addView(webView, new LinearLayout.LayoutParams(
-                      -1, 0, 1));
+                  root.addView(
+                      webView,
+                      new LinearLayout.LayoutParams(-1, 0, 1)
+                  );
+
+                  // BOTTOM TOOLBAR
+
+                  HorizontalScrollView scroll =
+                      new HorizontalScrollView(this);
+
+                  scroll.setHorizontalScrollBarEnabled(false);
+                  scroll.setBackgroundColor(
+                      Color.rgb(25, 19, 36));
 
                   LinearLayout toolbar = new LinearLayout(this);
-                  toolbar.setGravity(Gravity.CENTER);
-                  toolbar.setBackgroundColor(Color.rgb(18, 18, 30));
 
-                  String[] labels = {
-                      "Back", "Forward", "Home",
-                      "Reload", "Cookies", "Clear Data"
+                  toolbar.setGravity(Gravity.CENTER_VERTICAL);
+                  toolbar.setPadding(
+                      dp(5), dp(8), dp(5), dp(8));
+
+                  String[][] items = {
+                      {"‹", "Back"},
+                      {"›", "Forward"},
+                      {"⌂", "Home"},
+                      {"↻", "Reload"},
+                      {"◉", "Cookies"},
+                      {"✕", "Clear"}
                   };
 
-                  for (String label : labels) {
-                      Button button = new Button(this);
-                      button.setText(label);
-                      button.setTextSize(10);
-                      button.setAllCaps(false);
-                      button.setTextColor(Color.WHITE);
-                      button.setPadding(0, 0, 0, 0);
+                  for (String[] item : items) {
+
+                      LinearLayout button =
+                          new LinearLayout(this);
+
+                      button.setOrientation(
+                          LinearLayout.VERTICAL);
+
+                      button.setGravity(Gravity.CENTER);
+                      button.setBackground(shape(PANEL, 13));
+
+                      TextView icon = text(
+                          item[0], 22,
+                          Color.rgb(220, 185, 250));
+
+                      TextView label = text(
+                          item[1], 10, MUTED);
+
+                      button.addView(icon);
+                      button.addView(label);
 
                       LinearLayout.LayoutParams params =
-                          new LinearLayout.LayoutParams(0, dp(58), 1);
+                          new LinearLayout.LayoutParams(
+                              dp(65), dp(55));
+
+                      params.setMargins(
+                          dp(4), 0, dp(4), 0);
+
                       toolbar.addView(button, params);
 
-                      button.setOnClickListener(v -> handle(label));
+                      button.setOnClickListener(
+                          v -> handle(item[1]));
                   }
 
-                  root.addView(toolbar);
+                  scroll.addView(toolbar);
+
+                  root.addView(
+                      scroll,
+                      new LinearLayout.LayoutParams(-1, dp(72))
+                  );
+
                   setContentView(root);
 
                   webView.loadUrl(HOME);
               }
 
               private void handle(String action) {
+
                   switch (action) {
+
                       case "Back":
-                          if (webView.canGoBack()) webView.goBack();
+                          if (webView.canGoBack()) {
+                              webView.goBack();
+                          }
                           break;
 
                       case "Forward":
-                          if (webView.canGoForward()) webView.goForward();
+                          if (webView.canGoForward()) {
+                              webView.goForward();
+                          }
                           break;
 
                       case "Home":
@@ -179,19 +351,25 @@ jobs:
                       case "Cookies":
                           new AlertDialog.Builder(this)
                               .setTitle("Instagram Session")
-                              .setMessage("Your browsing session stays on this device.")
+                              .setMessage(
+                                  "Your browsing session stays " +
+                                  "on this device.")
                               .setPositiveButton("OK", null)
-                              .setNegativeButton("Clear Cookies",
+                              .setNegativeButton(
+                                  "Clear Cookies",
                                   (dialog, which) -> clearCookies())
                               .show();
                           break;
 
-                      case "Clear Data":
+                      case "Clear":
                           new AlertDialog.Builder(this)
                               .setTitle("Clear Browser Data?")
-                              .setMessage("This will clear cookies, cache and website storage.")
+                              .setMessage(
+                                  "This will clear cookies, cache " +
+                                  "and website storage.")
                               .setNegativeButton("Cancel", null)
-                              .setPositiveButton("Clear",
+                              .setPositiveButton(
+                                  "Clear",
                                   (dialog, which) -> clearAllData())
                               .show();
                           break;
@@ -199,27 +377,47 @@ jobs:
               }
 
               private void clearCookies() {
-                  CookieManager.getInstance().removeAllCookies(success -> {
-                      CookieManager.getInstance().flush();
-                      webView.reload();
-                  });
+
+                  CookieManager.getInstance()
+                      .removeAllCookies(success -> {
+
+                          CookieManager.getInstance().flush();
+
+                          runOnUiThread(() -> {
+                              webView.reload();
+                          });
+                      });
               }
 
               private void clearAllData() {
-                  CookieManager.getInstance().removeAllCookies(success -> {
-                      CookieManager.getInstance().flush();
-                      webView.clearCache(true);
-                      webView.clearHistory();
-                      webView.clearFormData();
-                      WebStorage.getInstance().deleteAllData();
-                      webView.loadUrl(HOME);
-                  });
+
+                  CookieManager.getInstance()
+                      .removeAllCookies(success -> {
+
+                          CookieManager.getInstance().flush();
+
+                          runOnUiThread(() -> {
+
+                              webView.clearCache(true);
+                              webView.clearHistory();
+                              webView.clearFormData();
+
+                              WebStorage.getInstance()
+                                  .deleteAllData();
+
+                              webView.loadUrl(HOME);
+                          });
+                      });
               }
 
               @Override
               public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) {
+
+                  if (webView != null &&
+                      webView.canGoBack()) {
+
                       webView.goBack();
+
                   } else {
                       super.onBackPressed();
                   }
@@ -227,10 +425,12 @@ jobs:
 
               @Override
               protected void onDestroy() {
+
                   if (webView != null) {
                       webView.destroy();
                       webView = null;
                   }
+
                   super.onDestroy();
               }
           }
