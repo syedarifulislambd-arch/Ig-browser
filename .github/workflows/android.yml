@@ -19,7 +19,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -66,6 +65,7 @@ jobs:
               private WebView browser;
               private View bridgeView;
               private FrameLayout overlay;
+
               private static final String HOME =
                   "https://www.instagram.com/";
 
@@ -330,11 +330,11 @@ jobs:
           path = Path("android/app/src/main/AndroidManifest.xml")
           content = path.read_text()
 
-          permission = 'android.permission.INTERNET'
+          permission = "android.permission.INTERNET"
 
           if permission not in content:
               content = content.replace(
-                  '<application',
+                  "<application",
                   '<uses-permission android:name="android.permission.INTERNET" />\n    <application',
                   1
               )
