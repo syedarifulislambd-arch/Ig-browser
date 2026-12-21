@@ -1,0 +1,8 @@
+{
+  "appId": "com.igbrowser.app",
+  "appName": "IG Browser",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
