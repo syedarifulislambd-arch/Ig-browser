@@ -12,13 +12,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -26,39 +27,33 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install Dependencies
+      - name: Install dependencies
         run: npm install
 
-      - name: Build Web Project
+      - name: Build web project
         run: npm run build
 
-      - name: Add Android Platform
+      - name: Add Android platform
         run: npx cap add android
 
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      - name: Configure Android Permission
-        run: |
-          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
-
-      - name: Create IGBrowser Native Plugin
+      - name: Create Native Instagram Browser Plugin
         run: |
           mkdir -p android/app/src/main/java/com/igbrowser/app
 
           cat > android/app/src/main/java/com/igbrowser/app/IGBrowserPlugin.java <<'EOF'
           package com.igbrowser.app;
 
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebSettings;
-          import android.webkit.CookieManager;
-          import android.webkit.WebStorage;
+          import android.app.Activity;
           import android.graphics.Color;
           import android.view.View;
           import android.view.ViewGroup;
           import android.widget.FrameLayout;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.webkit.CookieManager;
+          import android.webkit.WebStorage;
+          import android.webkit.WebSettings;
+          import android.os.Build;
 
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
@@ -69,144 +64,239 @@ jobs:
           public class IGBrowserPlugin extends Plugin {
 
               private WebView browser;
-              private FrameLayout container;
-
-              private final String HOME =
+              private View bridgeView;
+              private FrameLayout overlay;
+              private static final String HOME =
                   "https://www.instagram.com/";
+
+              private WebView findWebView(View view) {
+                  if (view instanceof WebView) {
+                      return (WebView) view;
+                  }
+
+                  if (view instanceof ViewGroup) {
+                      ViewGroup group = (ViewGroup) view;
+
+                      for (int i = 0; i < group.getChildCount(); i++) {
+                          WebView found =
+                              findWebView(group.getChildAt(i));
+
+                          if (found != null) return found;
+                      }
+                  }
+
+                  return null;
+              }
 
               @PluginMethod
               public void open(PluginCall call) {
+                  Activity activity = getActivity();
 
-                  String url = call.getString("url", HOME);
+                  activity.runOnUiThread(() -> {
+                      try {
+                          String url = call.getString("url");
 
-                  getActivity().runOnUiThread(() -> {
+                          if (url == null || url.isEmpty()) {
+                              url = HOME;
+                          }
 
-                      if (browser == null) {
+                          View decor =
+                              activity.getWindow().getDecorView();
 
-                          container = new FrameLayout(getContext());
+                          if (bridgeView == null) {
+                              bridgeView = findWebView(decor);
+                          }
 
-                          browser = new WebView(getContext());
+                          if (bridgeView == null) {
+                              call.reject("Capacitor WebView not found");
+                              return;
+                          }
 
-                          WebSettings settings =
-                              browser.getSettings();
+                          if (overlay == null) {
+                              if (!(decor instanceof ViewGroup)) {
+                                  call.reject("Invalid Android view");
+                                  return;
+                              }
 
-                          settings.setJavaScriptEnabled(true);
-                          settings.setDomStorageEnabled(true);
-                          settings.setDatabaseEnabled(true);
-                          settings.setLoadsImagesAutomatically(true);
-                          settings.setJavaScriptCanOpenWindowsAutomatically(true);
-                          settings.setSupportMultipleWindows(false);
-                          settings.setLoadWithOverviewMode(true);
-                          settings.setUseWideViewPort(true);
+                              overlay = new FrameLayout(activity);
+                              overlay.setBackgroundColor(Color.TRANSPARENT);
+                              overlay.setClickable(false);
+                              overlay.setFocusable(false);
+                              overlay.setClipChildren(false);
 
-                          CookieManager cookies =
-                              CookieManager.getInstance();
+                              ((ViewGroup) decor).addView(
+                                  overlay,
+                                  new ViewGroup.LayoutParams(
+                                      ViewGroup.LayoutParams.MATCH_PARENT,
+                                      ViewGroup.LayoutParams.MATCH_PARENT
+                                  )
+                              );
 
-                          cookies.setAcceptCookie(true);
-                          cookies.setAcceptThirdPartyCookies(
-                              browser, true);
+                              browser = new WebView(activity);
 
-                          browser.setBackgroundColor(Color.WHITE);
+                              WebSettings settings =
+                                  browser.getSettings();
 
-                          browser.setWebViewClient(
-                              new WebViewClient());
+                              settings.setJavaScriptEnabled(true);
+                              settings.setDomStorageEnabled(true);
+                              settings.setDatabaseEnabled(true);
+                              settings.setLoadsImagesAutomatically(true);
+                              settings.setJavaScriptCanOpenWindowsAutomatically(true);
 
-                          browser.setWebChromeClient(
-                              new WebChromeClient());
+                              CookieManager cookies =
+                                  CookieManager.getInstance();
 
-                          container.addView(
-                              browser,
+                              cookies.setAcceptCookie(true);
+
+                              if (Build.VERSION.SDK_INT >= 21) {
+                                  cookies.setAcceptThirdPartyCookies(
+                                      browser, true
+                                  );
+                              }
+
+                              browser.setWebViewClient(
+                                  new WebViewClient()
+                              );
+
+                              browser.setBackgroundColor(Color.WHITE);
+
+                              overlay.addView(
+                                  browser,
+                                  new FrameLayout.LayoutParams(1, 1)
+                              );
+                          }
+
+                          Integer topValue = call.getInt("top");
+                          Integer leftValue = call.getInt("left");
+                          Integer widthValue = call.getInt("width");
+                          Integer heightValue = call.getInt("height");
+
+                          float density = activity.getResources()
+                              .getDisplayMetrics().density;
+
+                          int[] webLocation = new int[2];
+                          int[] decorLocation = new int[2];
+
+                          bridgeView.getLocationOnScreen(webLocation);
+                          decor.getLocationOnScreen(decorLocation);
+
+                          int left = Math.round(
+                              webLocation[0]
+                              + (leftValue == null ? 0 : leftValue) * density
+                              - decorLocation[0]
+                          );
+
+                          int top = Math.round(
+                              webLocation[1]
+                              + (topValue == null ? 0 : topValue) * density
+                              - decorLocation[1]
+                          );
+
+                          int width = Math.round(
+                              (widthValue == null ? 1 : widthValue) * density
+                          );
+
+                          int height = Math.round(
+                              (heightValue == null ? 1 : heightValue) * density
+                          );
+
+                          FrameLayout.LayoutParams params =
                               new FrameLayout.LayoutParams(
-                                  ViewGroup.LayoutParams.MATCH_PARENT,
-                                  ViewGroup.LayoutParams.MATCH_PARENT
-                              )
-                          );
+                                  Math.max(1, width),
+                                  Math.max(1, height)
+                              );
 
-                          getActivity().addContentView(
-                              container,
-                              new ViewGroup.LayoutParams(
-                                  ViewGroup.LayoutParams.MATCH_PARENT,
-                                  ViewGroup.LayoutParams.MATCH_PARENT
-                              )
-                          );
+                          params.leftMargin = left;
+                          params.topMargin = top;
+
+                          browser.setLayoutParams(params);
+
+                          String current = browser.getUrl();
+
+                          if (current == null || !current.equals(url)) {
+                              browser.loadUrl(url);
+                          }
+
+                          call.resolve();
+
+                      } catch (Exception e) {
+                          call.reject("Browser error: " + e.getMessage());
                       }
+                  });
+              }
 
-                      browser.setVisibility(View.VISIBLE);
-
-                      browser.loadUrl(url);
-
-                      call.resolve();
+              private void runBrowserAction(
+                  PluginCall call,
+                  Runnable action
+              ) {
+                  getActivity().runOnUiThread(() -> {
+                      try {
+                          if (browser != null) action.run();
+                          call.resolve();
+                      } catch (Exception e) {
+                          call.reject(e.getMessage());
+                      }
                   });
               }
 
               @PluginMethod
               public void home(PluginCall call) {
-                  run(() -> browser.loadUrl(HOME), call);
+                  runBrowserAction(call, () -> browser.loadUrl(HOME));
               }
 
               @PluginMethod
               public void reload(PluginCall call) {
-                  run(() -> browser.reload(), call);
+                  runBrowserAction(call, () -> browser.reload());
               }
 
               @PluginMethod
               public void back(PluginCall call) {
-                  run(() -> {
-                      if (browser.canGoBack()) {
-                          browser.goBack();
-                      }
-                  }, call);
+                  runBrowserAction(call, () -> {
+                      if (browser.canGoBack()) browser.goBack();
+                  });
               }
 
               @PluginMethod
               public void forward(PluginCall call) {
-                  run(() -> {
-                      if (browser.canGoForward()) {
-                          browser.goForward();
-                      }
-                  }, call);
+                  runBrowserAction(call, () -> {
+                      if (browser.canGoForward()) browser.goForward();
+                  });
               }
 
               @PluginMethod
               public void clearCookies(PluginCall call) {
-                  run(() -> {
-                      CookieManager.getInstance()
-                          .removeAllCookies(null);
+                  getActivity().runOnUiThread(() -> {
+                      CookieManager cookies =
+                          CookieManager.getInstance();
 
-                      CookieManager.getInstance().flush();
-                      browser.reload();
-                  }, call);
+                      cookies.removeAllCookies(value -> {
+                          cookies.flush();
+                          call.resolve();
+                      });
+                  });
               }
 
               @PluginMethod
               public void clearAllData(PluginCall call) {
-                  run(() -> {
-                      CookieManager.getInstance()
-                          .removeAllCookies(null);
-
-                      CookieManager.getInstance().flush();
-
-                      browser.clearCache(true);
-                      browser.clearHistory();
-                      browser.clearFormData();
-
-                      WebStorage.getInstance().deleteAllData();
-
-                      browser.loadUrl(HOME);
-                  }, call);
-              }
-
-              private void run(Runnable action, PluginCall call) {
-
-                  if (browser == null) {
-                      call.reject("Instagram browser is not initialized");
-                      return;
-                  }
-
                   getActivity().runOnUiThread(() -> {
                       try {
-                          action.run();
-                          call.resolve();
+                          CookieManager cookies =
+                              CookieManager.getInstance();
+
+                          cookies.removeAllCookies(value -> {
+                              cookies.flush();
+
+                              if (browser != null) {
+                                  browser.clearCache(true);
+                                  browser.clearHistory();
+                                  browser.clearFormData();
+                              }
+
+                              WebStorage.getInstance().deleteAllData();
+
+                              call.resolve();
+                          });
+
                       } catch (Exception e) {
                           call.reject(e.getMessage());
                       }
@@ -217,25 +307,43 @@ jobs:
 
       - name: Register Native Plugin
         run: |
+          cat > android/app/src/main/java/com/igbrowser/app/MainActivity.java <<'EOF'
+          package com.igbrowser.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(IGBrowserPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF
+
+      - name: Ensure Internet Permission
+        run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          p = Path("android/app/src/main/java/com/igbrowser/app/MainActivity.java")
-          s = p.read_text()
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          content = path.read_text()
 
-          if "registerPlugin(IGBrowserPlugin.class)" not in s:
-              s = s.replace(
-                  "public class MainActivity extends BridgeActivity {",
-                  "public class MainActivity extends BridgeActivity {\n"
-                  "    @Override\n"
-                  "    public void onCreate(android.os.Bundle savedInstanceState) {\n"
-                  "        registerPlugin(IGBrowserPlugin.class);\n"
-                  "        super.onCreate(savedInstanceState);\n"
-                  "    }"
+          permission = 'android.permission.INTERNET'
+
+          if permission not in content:
+              content = content.replace(
+                  '<application',
+                  '<uses-permission android:name="android.permission.INTERNET" />\n    <application',
+                  1
               )
 
-          p.write_text(s)
+          path.write_text(content)
           PY
+
+      - name: Sync Capacitor
+        run: npx cap sync android
 
       - name: Build APK
         run: |
