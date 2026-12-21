@@ -1,73 +1,44 @@
-
 const INSTAGRAM_URL = 'https://www.instagram.com/';
 
 const modal = document.getElementById('cookiesModal');
 const status = document.getElementById('sessionStatus');
 
-// Cookies Manager
-document.getElementById('cookiesBtn').addEventListener('click', () => {
-  modal.classList.add('show');
-});
-
-document.getElementById('closeCookiesBtn').addEventListener('click', () => {
-  modal.classList.remove('show');
-});
-
-// Home
-document.getElementById('homeBtn').addEventListener('click', () => {
-  openInstagram();
-});
-
-// Reload
-document.getElementById('reloadBtn').addEventListener('click', reloadPage);
-document.getElementById('refreshBtn').addEventListener('click', reloadPage);
-
-// Back and Forward
-document.getElementById('backBtn').addEventListener('click', () => {
-  callNative('back');
-});
-
-document.getElementById('forwardBtn').addEventListener('click', () => {
-  callNative('forward');
-});
-
-// Clear Cookies
-document.getElementById('clearCookiesBtn').addEventListener('click', () => {
-  if (confirm('Clear Instagram cookies?')) {
-    callNative('clearCookies');
-  }
-});
-
-// Clear All Data
-document.getElementById('clearBtn').addEventListener('click', () => {
-  if (confirm('Clear all Instagram browser data?')) {
-    callNative('clearAllData');
-  }
-});
-
-// Native Android Bridge
 function callNative(action) {
   if (window.IGBrowser) {
     window.IGBrowser.postMessage(action);
   } else {
-    alert('Android WebView integration is not connected yet.');
+    alert('Native WebView is not connected yet.');
   }
 }
 
-function openInstagram() {
-  callNative('home');
-}
+document.getElementById('cookiesBtn').onclick = () => {
+  modal.classList.add('show');
+};
 
-function reloadPage() {
-  callNative('reload');
-}
+document.getElementById('closeCookiesBtn').onclick = () => {
+  modal.classList.remove('show');
+};
 
-// Native status update
-window.updateSessionStatus = function(value) {
+document.getElementById('homeBtn').onclick = () => callNative('home');
+document.getElementById('reloadBtn').onclick = () => callNative('reload');
+document.getElementById('refreshBtn').onclick = () => callNative('reload');
+document.getElementById('backBtn').onclick = () => callNative('back');
+document.getElementById('forwardBtn').onclick = () => callNative('forward');
+
+document.getElementById('clearCookiesBtn').onclick = () => {
+  if (confirm('Clear Instagram cookies?')) {
+    callNative('clearCookies');
+  }
+};
+
+document.getElementById('clearBtn').onclick = () => {
+  if (confirm('Clear all Instagram browser data?')) {
+    callNative('clearAllData');
+  }
+};
+
+window.updateSessionStatus = (value) => {
   status.textContent = value;
 };
 
-// Initial state
-status.textContent = 'Awaiting Android WebView';
-
-console.log('IG Browser initialized.');
+status.textContent = 'Instagram WebView';
